@@ -16,19 +16,41 @@ This project contains a Streamlit-based cricket auction system for managing play
 
 ## Requirements
 
-Install Python, then install the app dependencies:
+Install Python 3.10 or later. From the project root, create and activate a virtual environment, then install the dependencies.
+
+### macOS and Linux
 
 ```bash
-pip install streamlit python-pptx pillow pandas openpyxl
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+pip install -r cricket_auction/requirements.txt
+```
+
+### Windows (PowerShell)
+
+```powershell
+py -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r cricket_auction/requirements.txt
+```
+
+If PowerShell prevents environment activation, use Command Prompt instead:
+
+```bat
+.venv\Scripts\activate.bat
 ```
 
 ## Run the app
 
-From the project root, run:
+With the virtual environment activated, run from the project root:
 
 ```bash
 streamlit run cricket_auction/auction_app.py
 ```
+
+When finished, you can leave the virtual environment by running `deactivate`.
 
 ## Usage guide
 
