@@ -4,6 +4,7 @@ from pptx.enum.shapes import MSO_SHAPE_TYPE
 from PIL import Image
 import io
 import json
+import re
 from datetime import datetime
 import pandas as pd
 from io import BytesIO
@@ -66,7 +67,15 @@ def bytes_to_image(image_bytes):
 def parse_ppt(ppt_file):
     """Parse PowerPoint file and extract player information"""
     players = []
-    player_types = ['BATSMAN', 'BOWLER', 'ALL ROUNDER', 'ALLROUNDER']  # Define player types
+    player_type_patterns = [
+        (re.compile(r'\bBATSMAN\b', re.IGNORECASE), 'BATSMAN'),
+        (re.compile(r'\bBOWLER\b', re.IGNORECASE), 'BOWLER'),
+        (
+            re.compile(r'\b(?:BATTING|BOWLING)\s+ALL[\s-]*ROUNDER\b', re.IGNORECASE),
+            'ALL ROUNDER'
+        ),
+        (re.compile(r'\bALL[\s-]*ROUNDER\b', re.IGNORECASE), 'ALL ROUNDER'),
+    ]
     
     try:
         prs = Presentation(ppt_file)
@@ -101,32 +110,19 @@ def parse_ppt(ppt_file):
             extracted_type = ''
             
             for text in text_items:
-                text_upper = text.upper().strip()
-                
-                # Check if this text contains a player type
-                found_type = False
-                for ptype in player_types:
-                    if ptype in text_upper:
-                        # Extract the player type
-                        extracted_type = ptype.replace('ALLROUNDER', 'ALL ROUNDER')  # Normalize
-                        
-                        # Remove the player type from text to get the name (case-insensitive)
-                        import re
-                        extracted_name = re.sub(re.escape(ptype), '', text_upper, flags=re.IGNORECASE).strip()
-                        # Restore original case for name if possible
-                        if extracted_name:
-                            # Find the actual case-insensitive match and remove it
-                            for i in range(len(text)):
-                                if text_upper[i:i+len(ptype)] == ptype:
-                                    extracted_name = (text[:i] + text[i+len(ptype):]).strip()
-                                    break
-                        
-                        found_type = True
+                for pattern, normalized_type in player_type_patterns:
+                    match = pattern.search(text)
+                    if match:
+                        extracted_type = normalized_type
+                        name_from_text = (
+                            text[:match.start()] + text[match.end():]
+                        ).strip(' \t\r\n-–—,|:')
+                        if name_from_text:
+                            extracted_name = name_from_text
                         break
-                
-                # If no type found and we don't have a name yet, use this as name
-                if not found_type and not extracted_name:
-                    extracted_name = text
+                else:
+                    if not extracted_name:
+                        extracted_name = text
             
             player_data['name'] = extracted_name
             player_data['type'] = extracted_type
@@ -135,8 +131,8 @@ def parse_ppt(ppt_file):
             if image_bytes_list:
                 player_data['image_bytes'] = image_bytes_list[0]
             
-            # Only add if we have at least a name
-            if player_data['name']:
+            # Player slides require both a name and a recognized player type.
+            if player_data['name'] and player_data['type']:
                 players.append(player_data)
                 # Debug info
                 img_size = len(player_data['image_bytes']) if player_data['image_bytes'] else 0
